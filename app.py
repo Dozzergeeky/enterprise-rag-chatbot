@@ -15,6 +15,34 @@ from src.enterprise_rag.rag_pipeline import RagPipeline
 load_dotenv()
 
 
+def _load_streamlit_secrets() -> None:
+    """Populate environment variables from Streamlit secrets if present."""
+    if not hasattr(st, "secrets"):
+        return
+
+    keys = [
+        "GEMINI_API_KEY",
+        "GEMINI_GENERATION_MODEL",
+        "GEMINI_EMBEDDING_MODEL",
+        "GEMINI_OUTPUT_DIMENSIONALITY",
+        "GEMINI_EMBEDDING_MAX_RETRIES",
+        "GEMINI_EMBEDDING_CACHE_PATH",
+        "RAG_CHUNK_SIZE",
+        "RAG_CHUNK_OVERLAP",
+        "RAG_TOP_K",
+        "RAG_MAX_NEW_TOKENS",
+    ]
+
+    for key in keys:
+        if key in os.environ:
+            continue
+        if key in st.secrets:
+            os.environ[key] = str(st.secrets[key])
+
+
+_load_streamlit_secrets()
+
+
 st.set_page_config(
     page_title="Enterprise Document Intelligence",
     page_icon="",
