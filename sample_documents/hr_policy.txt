@@ -1,0 +1,25 @@
+Acme Analytics Employee Handbook
+
+Annual Leave Policy
+
+Full-time employees receive 18 paid annual leave days per calendar year. Leave
+requests should be submitted at least 10 working days before the planned leave
+date. Managers approve requests based on project staffing and business needs.
+
+Sick Leave Policy
+
+Employees receive 8 paid sick leave days per calendar year. For absences longer
+than two consecutive working days, employees should submit a medical certificate
+to the HR team.
+
+Remote Work Policy
+
+Employees may work remotely up to three days per week when their project allows
+remote delivery. Team members must be available during core collaboration hours
+from 10:00 AM to 4:00 PM local time.
+
+Data Security Policy
+
+Confidential client documents must not be uploaded to public tools unless the
+tool has been approved by information security. Sensitive data should be stored
+only in approved repositories with access control and audit logging enabled.
