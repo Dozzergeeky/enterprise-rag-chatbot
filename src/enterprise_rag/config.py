@@ -17,12 +17,15 @@ def _int_env(name: str, default: int) -> int:
 @dataclass(frozen=True)
 class AppConfig:
     gemini_generation_model: str = os.getenv("GEMINI_GENERATION_MODEL", "gemini-2.5-flash")
-    gemini_embedding_model: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2")
-    gemini_output_dimensionality: int = _int_env("GEMINI_OUTPUT_DIMENSIONALITY", 768)
-    gemini_embedding_max_retries: int = _int_env("GEMINI_EMBEDDING_MAX_RETRIES", 3)
-    gemini_embedding_cache_path: str = os.getenv(
-        "GEMINI_EMBEDDING_CACHE_PATH",
-        "artifacts/gemini_embedding_cache.json",
+    quant_embedding_model: str = os.getenv("QUANT_EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
+    quant_embedding_cache_path: str = os.getenv(
+        "QUANT_EMBEDDING_CACHE_PATH",
+        "artifacts/fastembed_cache",
+    )
+    qdrant_path: str = os.getenv("QDRANT_PATH", "artifacts/qdrant_db")
+    qdrant_collection_name: str = os.getenv(
+        "QDRANT_COLLECTION_NAME",
+        "enterprise-documents",
     )
     chunk_size: int = _int_env("RAG_CHUNK_SIZE", 900)
     chunk_overlap: int = _int_env("RAG_CHUNK_OVERLAP", 150)

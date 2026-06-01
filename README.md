@@ -1,8 +1,8 @@
 # Enterprise Document Intelligence Chatbot
 
 An end-to-end Data Science and GenAI portfolio project that combines NLP,
-Retrieval-Augmented Generation, Gemini Embedding 2, LangChain-style architecture,
-vector search, Streamlit deployment, and MLOps evaluation concepts.
+Retrieval-Augmented Generation, LangChain, quantized embeddings, Qdrant vector
+search, Streamlit deployment, and MLOps evaluation concepts.
 
 ## Why This Project Fits RMG Reporting
 
@@ -12,8 +12,9 @@ This project maps well to an 11-week Data Science training path because it shows
 - NLP text preprocessing and chunking
 - Embeddings and semantic search
 - RAG-based question answering
-- Gemini Embedding 2 retrieval with task-specific query/document prefixes
-- Gemini answer generation with source-grounded context
+- LangChain document splitting, retrieval, prompting, and model orchestration
+- Quantized FastEmbed retrieval stored in a local Qdrant vector database
+- Gemini Flash answer generation with source-grounded context
 - Markdown-formatted answers rendered directly in Streamlit
 - Streamlit deployment
 - Retrieval evaluation and MLOps-ready tracking
@@ -24,13 +25,12 @@ This project maps well to an 11-week Data Science training path because it shows
 flowchart LR
     A[PDF/DOCX/TXT Upload] --> B[Document Loader]
     B --> C[Text Cleaning and Chunking]
-    C --> D[Embedding Model]
-    D --> E[Gemini Embedding 2]
-    E --> K[Vector Store]
-    F[User Question] --> G[Query Prefix]
-    G --> E
-    K --> H[Top-K Context Retrieval]
-    H --> I[Gemini Generator]
+    C --> D[LangChain Text Splitter]
+    D --> E[Quantized FastEmbed Model]
+    E --> K[Qdrant Vector Store]
+    F[User Question] --> H[LangChain Retriever]
+    K --> H
+    H --> I[Gemini Flash via LangChain]
     I --> J[Answer with Source Citations]
 ```
 
@@ -38,9 +38,10 @@ flowchart LR
 
 - Python
 - Streamlit
-- Gemini Embedding 2
-- Gemini generation model
-- Local JSON vector store in v1
+- LangChain
+- Quantized FastEmbed embeddings
+- Qdrant local vector store
+- Gemini Flash generation model
 - Optional MLflow for experiment tracking
 
 ## Setup
@@ -57,27 +58,26 @@ Set these Gemini values in `.env`:
 ```bash
 GEMINI_API_KEY=your_google_api_key_here
 GEMINI_GENERATION_MODEL=gemini-2.5-flash
-GEMINI_EMBEDDING_MODEL=gemini-embedding-2
-GEMINI_OUTPUT_DIMENSIONALITY=768
+QUANT_EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+QUANT_EMBEDDING_CACHE_PATH=artifacts/fastembed_cache
+QDRANT_PATH=artifacts/qdrant_db
+QDRANT_COLLECTION_NAME=enterprise-documents
 ```
 
-## Gemini RAG Method
+## LangChain RAG Method
 
-This project follows the Google Developers Blog approach for Gemini Embedding 2:
+This project follows the LangChain + Qdrant shape from the Star Wars Movie Expert example while keeping Streamlit and Gemini Flash generation:
 
-- Query embeddings use a task prefix: `task: question answering | query: ...`
-- Document embeddings use: `title: ... | text: ...`
-- Gemini embeddings are stored at 768 dimensions for efficient vector search.
-- Each chunk is embedded separately so the vector store can retrieve precise source passages.
-- Embeddings are cached locally under `artifacts/` so rebuilding an index does not repeat completed Gemini API calls.
-- The default chunk size is larger than a basic demo chunk to reduce free-tier embedding quota pressure.
+- Documents are loaded locally, normalized, and split with LangChain text splitters.
+- Chunks are embedded with FastEmbed's quantized local model and stored in Qdrant local mode.
+- Questions retrieve top-k Qdrant matches through LangChain's Qdrant vector store wrapper.
+- Gemini Flash is called through `ChatGoogleGenerativeAI` and constrained to the retrieved source context.
 - Gemini answers are requested as GitHub-flavored Markdown and can be downloaded as `.md` files from the app.
-- The architecture can be extended to multimodal RAG because Gemini Embedding 2 supports text, images, video, audio, and documents in a shared embedding space.
 
 Run the app:
 
 ```bash
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 Run a quick sample query:
@@ -102,14 +102,13 @@ docker run -p 8501:8501 --env-file .env enterprise-rag
 ## Resume Bullet
 
 Built an enterprise document intelligence chatbot using Retrieval-Augmented
-Generation, Python, Gemini Embedding 2, task-specific semantic retrieval, vector
-search, Gemini answer generation, and Streamlit to answer user queries from
-uploaded documents with source-grounded responses and retrieval evaluation
+Generation, Python, LangChain, quantized FastEmbed embeddings, Qdrant vector
+search, Gemini Flash answer generation, and Streamlit to answer user queries
+from uploaded documents with source-grounded responses and retrieval evaluation
 support.
 
 ## Next Enhancements
 
-- Replace the local JSON vector store with FAISS or ChromaDB.
 - Add MLflow logging for retrieval accuracy, latency, chunk size, and top-k.
 - Add Dockerfile and cloud deployment.
 - Add authentication and private document storage.

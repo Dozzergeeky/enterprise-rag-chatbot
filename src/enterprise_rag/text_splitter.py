@@ -10,10 +10,13 @@ def split_documents(
     chunk_size: int = 900,
     chunk_overlap: int = 150,
 ) -> list[Chunk]:
+    if chunk_size <= chunk_overlap:
+        raise ValueError("chunk_size must be greater than chunk_overlap")
+
     chunks: list[Chunk] = []
     for doc_index, document in enumerate(documents):
         text = normalize_text(document.text)
-        for chunk_index, chunk_text in enumerate(split_text(text, chunk_size, chunk_overlap)):
+        for chunk_index, chunk_text in enumerate(_split_with_langchain(text, chunk_size, chunk_overlap)):
             chunks.append(
                 Chunk(
                     text=chunk_text,
@@ -24,6 +27,20 @@ def split_documents(
                 )
             )
     return chunks
+
+
+def _split_with_langchain(text: str, chunk_size: int, chunk_overlap: int) -> list[str]:
+    try:
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+    except ImportError:
+        return split_text(text, chunk_size, chunk_overlap)
+
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", " ", ""],
+    )
+    return splitter.split_text(text)
 
 
 def normalize_text(text: str) -> str:

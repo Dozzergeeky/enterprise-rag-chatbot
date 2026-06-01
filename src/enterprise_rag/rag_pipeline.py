@@ -8,7 +8,7 @@ from .embeddings import EmbeddingModel
 from .llm import generate_answer
 from .schema import RagAnswer
 from .text_splitter import split_documents
-from .vector_store import JsonVectorStore
+from .vector_store import QdrantVectorStoreAdapter
 
 
 class RagPipeline:
@@ -16,16 +16,18 @@ class RagPipeline:
         self,
         config: AppConfig | None = None,
         embedding_model: EmbeddingModel | None = None,
-        vector_store: JsonVectorStore | None = None,
+        vector_store: QdrantVectorStoreAdapter | None = None,
     ) -> None:
         self.config = config or AppConfig()
         self.embedding_model = embedding_model or EmbeddingModel(
-            model_name=self.config.gemini_embedding_model,
-            output_dimensionality=self.config.gemini_output_dimensionality,
-            max_retries=self.config.gemini_embedding_max_retries,
-            cache_path=self.config.gemini_embedding_cache_path,
+            model_name=self.config.quant_embedding_model,
+            cache_path=self.config.quant_embedding_cache_path,
         )
-        self.vector_store = vector_store or JsonVectorStore()
+        self.vector_store = vector_store or QdrantVectorStoreAdapter(
+            embedding_model=self.embedding_model,
+            collection_name=self.config.qdrant_collection_name,
+            path=self.config.qdrant_path,
+        )
         self.last_ingest_errors: list[str] = []
 
     def ingest(self, paths: list[str | Path]) -> int:
@@ -38,22 +40,32 @@ class RagPipeline:
         )
         if not chunks:
             return 0
-        embeddings = self.embedding_model.embed_documents(
-            [chunk.text for chunk in chunks],
-            titles=[chunk.source for chunk in chunks],
-        )
-        self.vector_store.add(chunks, embeddings)
+        vector_size = len(self.embedding_model.embed_query("embedding dimension probe"))
+        self.vector_store.reset(vector_size=vector_size)
+        self.vector_store.add_chunks(chunks)
         return len(chunks)
 
     def ask(self, question: str) -> RagAnswer:
-        query_embedding = self.embedding_model.embed_query(question)
-        sources = self.vector_store.search(query_embedding, top_k=self.config.top_k)
+        sources = self.vector_store.search(question, top_k=self.config.top_k)
         answer = generate_answer(question, sources, self.config)
         return RagAnswer(question=question, answer=answer, sources=sources)
 
     def save_index(self, path: str | Path) -> None:
-        self.vector_store.save(path)
+        raise NotImplementedError(
+            "Indexes are persisted automatically by Qdrant. Configure QDRANT_PATH instead."
+        )
 
     @classmethod
     def from_index(cls, path: str | Path, config: AppConfig | None = None) -> "RagPipeline":
-        return cls(config=config, vector_store=JsonVectorStore.load(path))
+        config = config or AppConfig()
+        return cls(
+            config=config,
+            vector_store=QdrantVectorStoreAdapter(
+                embedding_model=EmbeddingModel(
+                    model_name=config.quant_embedding_model,
+                    cache_path=config.quant_embedding_cache_path,
+                ),
+                collection_name=config.qdrant_collection_name,
+                path=str(path),
+            ),
+        )
