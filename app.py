@@ -19,14 +19,19 @@ def _load_streamlit_secrets() -> None:
     """Populate environment variables from Streamlit secrets if present."""
     if not hasattr(st, "secrets"):
         return
+    try:
+        secrets = st.secrets
+    except st.errors.StreamlitSecretNotFoundError:
+        return
 
     keys = [
         "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
         "GEMINI_GENERATION_MODEL",
-        "GEMINI_EMBEDDING_MODEL",
-        "GEMINI_OUTPUT_DIMENSIONALITY",
-        "GEMINI_EMBEDDING_MAX_RETRIES",
-        "GEMINI_EMBEDDING_CACHE_PATH",
+        "QUANT_EMBEDDING_MODEL",
+        "QUANT_EMBEDDING_CACHE_PATH",
+        "QDRANT_PATH",
+        "QDRANT_COLLECTION_NAME",
         "RAG_CHUNK_SIZE",
         "RAG_CHUNK_OVERLAP",
         "RAG_TOP_K",
@@ -36,8 +41,11 @@ def _load_streamlit_secrets() -> None:
     for key in keys:
         if key in os.environ:
             continue
-        if key in st.secrets:
-            os.environ[key] = str(st.secrets[key])
+        try:
+            if key in secrets:
+                os.environ[key] = str(secrets[key])
+        except st.errors.StreamlitSecretNotFoundError:
+            return
 
 
 _load_streamlit_secrets()
@@ -50,6 +58,7 @@ st.set_page_config(
 )
 
 
+@st.cache_resource
 def build_pipeline() -> RagPipeline:
     return RagPipeline(config=AppConfig())
 
@@ -72,6 +81,8 @@ with st.sidebar:
     )
 
     if st.button("Build index", type="primary", disabled=not uploaded_files):
+        chunks = 0
+        ingest_failed = False
         with tempfile.TemporaryDirectory() as temp_dir:
             paths = []
             for uploaded_file in uploaded_files:
@@ -83,11 +94,11 @@ with st.sidebar:
                 try:
                     chunks = st.session_state.pipeline.ingest(paths)
                 except Exception as exc:
-                    chunks = 0
+                    ingest_failed = True
                     st.error(str(exc))
         if chunks:
             st.success(f"Indexed {chunks} chunks.")
-        else:
+        elif not ingest_failed:
             st.error("No readable text was indexed. Try another PDF or upload TXT/DOCX files.")
 
         for issue in st.session_state.pipeline.last_ingest_errors:
@@ -95,10 +106,11 @@ with st.sidebar:
 
     st.divider()
     st.subheader("Runtime")
-    st.write("Provider: `Gemini`")
+    st.write("Generator: `LangChain + Gemini Flash`")
+    st.write("Retriever: `LangChain + Qdrant`")
     st.write(f"Generation model: `{os.getenv('GEMINI_GENERATION_MODEL', 'gemini-2.5-flash')}`")
-    st.write(f"Embedding model: `{os.getenv('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-2')}`")
-    st.write(f"Embedding dimensions: `{os.getenv('GEMINI_OUTPUT_DIMENSIONALITY', '768')}`")
+    st.write(f"Quant embedding model: `{os.getenv('QUANT_EMBEDDING_MODEL', 'BAAI/bge-small-en-v1.5')}`")
+    st.write(f"Qdrant collection: `{os.getenv('QDRANT_COLLECTION_NAME', 'enterprise-documents')}`")
     st.write(f"Top K: `{os.getenv('RAG_TOP_K', '4')}`")
     st.write(f"Indexed chunks: `{st.session_state.pipeline.vector_store.size}`")
 
